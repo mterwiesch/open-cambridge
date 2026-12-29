@@ -390,7 +390,7 @@ export function* housesSteps(group, near, skip, mats, plain, streets, x, y, stud
       customHeight == null && !project && needsFittedRoof(b) ? cityFallback(b) : null;
     const pitch = !estimatedRoof && housing && !ready && !official && customHeight == null ?
       pitchedHouse(b, b[1] || estimate) : null;
-    const shape = ready ? null : upperRoof || official || roofFit || yard?.shape || estimatedRoof || pitch || (project && kendallTiers(b)) || fallback(b, customHeight ?? estimate);
+    const shape = ready ? null : upperRoof || yard?.shape || official || roofFit || estimatedRoof || pitch || (project && kendallTiers(b)) || fallback(b, customHeight ?? estimate);
     const size = ready ?? dimensions(shape, design?.supported);
     const { h, drop } = size;
     if (drop > 0 || (!official && !b[1] && !design?.height))
@@ -627,8 +627,8 @@ export function* housesSteps(group, near, skip, mats, plain, streets, x, y, stud
     // On the Avenue only unclaimed side and rear planes receive relief.
     const walls = closeWork && !view.detailed ?
       workWalls.building(view, faces, levels, style, distance, streets) : null;
-    const equipment = official && !own && !plain && !replaceFront && !aux && useCityRoof(b, design)
-      ? workRoofs.building(b, shape, size, trimDistance) : null;
+    const equipment = official && !own && !plain && !replaceFront && !aux && useCityRoof(b, design, display)
+      ? workRoofs.building(b, shape, size, trimDistance, false, design?.fanTops) : null;
     const edge = closeWork && !housing ?
       roofs.building({...b, homeDetail:true}, shape, size, trimDistance, style) : null;
     if (housing && !aux && distance < (detail.residential ?? 230)) {

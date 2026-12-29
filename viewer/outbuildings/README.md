@@ -1,12 +1,30 @@
 # Detached buildings in Walk
 
 On the December 23, 2026 Cambridge snapshot, Illustrated adds detail
-to 432 existing outbuildings on 423 residential parcels. Switch to
+to 495 existing outbuildings on 486 residential parcels. Switch to
 Geometry to see the City's model or its flat footprint extrusion.
 The two views use the same building rows, addresses and collision data.
 
 ## What to look for
 
+- Follow the seams over both slopes behind
+  [337 Walden St](https://burhanazeem.github.io/open-cambridge/walk.html#F_755171_2965424~roof~row-2242).
+  In the 2023 aerial the exposed lines repeat about every 2.7 ft.
+  The rust-colored streaks are estimates. Compare the two very
+  different roof colors at
+  [114 Clifton St](https://burhanazeem.github.io/open-cambridge/walk.html#F_754314_2969843~roof~row-3187).
+- At [58 Norris St](https://burhanazeem.github.io/open-cambridge/walk.html#F_756030_2969092~roof~row-3026)
+  several laser returns rise above one end of the ridge where the
+  aerials show a bright square. The drawing estimates the shape of
+  the cap. At [126 Harvey St](https://burhanazeem.github.io/open-cambridge/walk.html#F_755000_2969996~roof~row-3204)
+  the scan follows the face through two dark marks. They stay shallow.
+- Zoom in along the street edge of
+  [295 Harvard St](https://burhanazeem.github.io/open-cambridge/walk.html#F_762866_2960024~roof~row-501).
+  Twenty seams bend over the eight faces of the blue-green roof.
+  The concrete strip along its west side turns toward the tower.
+  At [1 Reservoir St](https://burhanazeem.github.io/open-cambridge/walk.html#F_754134_2963380~roof~row-1631)
+  the raised middle of the roof has its own set of seams, flanked by
+  two narrower groups on the slopes.
 - The roof behind [9 Sycamore St](https://burhanazeem.github.io/open-cambridge/walk.html#F_757927_2967543~roof~row-2640)
   drops 6.85 ft from a ridge 0.30 ft off center. At
   [94 Clifton St](https://burhanazeem.github.io/open-cambridge/walk.html#F_754321_2969643~roof~row-3149)
@@ -108,33 +126,116 @@ aside. For example, the more recent images at 88 Garden St appear to
 show lawn over a small roof visible in 2018. Row 2017 keeps its
 original appearance. A new survey could resolve the discrepancy.
 
+### Checking the heights of ten more City roofs
+
+At these sites the City already models the roof shape in detail.
+For example, the 2021 returns follow the curved section at 295 Harvard
+but sit about 1.4 ft below it after placing the building on Walk's
+terrain. The illustration moves the roof down 1.4 ft. At 1 Reservoir
+the roof moves up 0.65 ft. The wall feet, horizontal positions, slopes,
+folds and triangle indices stay fixed. A different model or floor
+disables the adjustment.
+
+The offset comes from the median vertical difference on alternating
+three-foot squares, rounded to the nearest 0.05 ft. Each half needs at
+least 18 returns. In both halves the median error must fall by at least
+0.25 ft and the 90th percentile by at least 0.15 ft. Returns within half
+a foot of the new surface must cover 14 of 16 areas and at least three
+in each quarter. A discrepancy over a quarter foot in the median of
+any quarter rules out a uniform change.
+
+Across 2,440 returns left out of the offset calculation, the median
+of the ten roof medians fell from 1.51 ft to 0.13 ft. These checks
+help select roofs and only measure vertical agreement with the same
+scan. They do not verify the doors, materials or current condition.
+At 10 Craigie St trees obscure too much of the cover for a color reading.
+
+Three City flights show the paved strip at 295 Harvard in 2021, 2023
+and 2026. The drawing follows the retaining wall, turns short of
+the equipment enclosure and meets the mapped sidewalk. The fence
+crossing the street end stays in place. The surface changes neither
+access nor routing.
+
+### Checking the pitches of 53 City roofs
+
+At [71 Belmont St](https://burhanazeem.github.io/open-cambridge/walk.html#F_749951_2961960~roof~row-1064)
+the eaves and crest need different changes in height. On the 132
+returns set aside for checking, the median vertical difference falls
+from 1.82 ft to 0.04 ft. The red-brown finish appears in all four
+flights. The light scuffs vary between dates.
+
+For each [profile](evidence.json), [facets.py](facets.py) fits the
+roof at the terrain seat Walk uses. Fourteen profiles adjust the rise
+above the eaves, seven fit a gradual tilt across the building and
+32 do both. The observed crest also moves horizontally in 39 cases.
+Gable peaks slide along the end wall. The illustrated copy keeps the
+wall bases and original triangle indices. A changed City mesh, floor
+or site disables the drawing.
+
+The fitter estimates heights on alternating three-foot squares, then
+checks the rounded triangles on both halves. Each roof plane needs
+at least nine returns within 0.38 ft, with at least three on each
+half. Across the roof they must reach at least 14 of 16 areas and
+three in each quarter. On each half, median absolute error must be
+at most 0.14 ft and improve by at least 0.04 ft over a uniform shift.
+Both median and 90th percentile must improve by at least 0.11 ft
+over the City surface. Three other buildings with a poorly supported
+wing are left out.
+
+Over 8,668 returns set aside from the height fit, the median of the
+53 roof medians fell from 0.59 ft to 0.065 ft. The checks helped
+select the profiles and the crest positions use the same survey.
+This measures agreement with the 2021 scan. It cannot establish the
+shape today. The 2018, 2021, 2023 and 2026 aerials provide a separate
+check on the roof outlines and visible details. Thirty-three of the
+new buildings share a parcel with a saved house model. The smallest
+checked gap to those models is 4.5 ft.
+
 ### Approaches and covers
 
-Paving supports 112 illustrative panel openings, including 28 in the
-second survey. The driveway must have a continuous clear run and
+Paving supports 131 illustrative panel openings, including 28 in the
+second survey, three on the ten additional City roofs and 16 on the
+53 roofs with individual pitch readings.
+The driveway must have a continuous clear run and
 terminate at a single suitable wall. The wall, slope at the sill,
 headroom, adjacent roofs and mapped fences are checked again in Walk.
-For seven individual approaches, check the drive against the wall and
+For eight individual approaches, check the drive against the wall and
 the footprint separately. At 46 Reed St the wall is recessed, so the
 sill extends 1.48 ft to reach the paving. At 197 Fayerweather St,
 65–67 Yerxa Rd and 4 Matignon Rd the short apron runs directly to the
 sidewalk. The panel and sill must remain on the lot and the entire
 far end of the 10.75 ft clearance check must meet the sidewalk.
+At 43 Blanchard Rd the longer approach ends at the south wall. A
+car sits parallel to the west wall in 2023 and 2026. The narrow
+paved strip at 6 Verdun St also runs between two buildings. The
+[1972 inventory](https://cdash.cambridgema.gov/s/cdash/item/74528)
+records a garage without locating its doors, so the drawing omits them.
 Ends are stored in local coordinates so changing triangle order cannot
 silently move the opening around the corner. Solid raised panels and
 paired leaves share the trim batch with the houses. No rooms or lights
 are inferred.
 
-### Branches at the openings
+### Branches near the roofs and openings
 
-At 12 approaches the lower branches of a nearby yard tree grew into
-the illustrated front. [Crown adjustments](crowns.json) give each
+The original 12 adjustments keep branches out of illustrated fronts.
+Another 71 keep foliage clear at 45 of the new roof studies. A tree
+between 202 and 214 Pemberton already had a crown adjustment. It
+keeps the same base and tapers in the lowest band to clear both
+buildings. The test checks both roofs at all three distances.
+[Crown adjustments](crowns.json) give each
 yard tree index a building row, position in tenths of a foot east and north, the
 whole [original crown estimate](../../tree-models/README.md), the
 illustrated crown base in feet and, where needed, the lowest two
 relative widths in twentieths. Only yard trees outside the inventory
-are eligible. The estimated trunk, height, eight reaches and tree card
+are eligible. The trunk diameter, height, eight reaches and tree card
 stay the same. A changed position or estimate disables the adjustment.
+
+At 40 Grozier Rd the canopy center is 0.84 ft from the City wall,
+less than the illustrated trunk radius. The drawing and its trunk
+clearance move 1.6 ft west and 0.4 ft south, into the gap to 89
+Larch Rd. The position is an estimate. The source tree stays intact.
+The test checks the leaves against both roofs at all three distances.
+City street trees retain their shapes.
 
 For example, at 234 Concord Ave (row 2011) the generated leaves used
 to cross the door. Between 3 and 12 ft behind the front wall,
@@ -149,11 +250,11 @@ or show all the pruning since 2021.
 
 ### Roof finishes
 
-City aerials inform 190 roof colors. Two image dates help reject strong
+City aerials inform 242 roof colors. Two image dates help reject strong
 shadows and changes in cover. [Individual observations](evidence.json)
 record exceptions, including 34 sites withheld from the older scan
 because of apparent changes, occlusion or uncertain identity. An omission
-does not establish demolition. On 21 roofs the drawings include small
+does not establish demolition. On 39 roofs the drawings include small
 features such as curbs, a raised object, coping and seams. Each full
 span must fit a surface of the displayed mesh after rounding. Relief,
 material and the function of any raised feature remain uncertain.
@@ -202,9 +303,9 @@ node viewer/circuit-build.mjs
 python3 check_project.py --viewer
 ```
 
-For the 776 candidates after the December 29 update to the house models,
-1,533 USGS tiles gave
-`e0a08813d822a621375f4ba9c39895eb28bf1170d37129b95867ab75eb7a48b7`.
+For the 816 candidates after checking the new neighbors,
+1,567 USGS tiles gave
+`5c3cfaa10250cf0fcbde4e5c4821f0da8e44bfec6b82fa8746dc54ff03961430`.
 The 92 paired image files used here gave
 `8f5371218fb1c3091d23e5ffc249e2c6e82e5d3e219c3cabf79dbe5e04ccaf27`.
 Check new images before repeating any manual reading.
@@ -221,9 +322,19 @@ An optional fifth number after the four endpoint coordinates gives
 the outer reach of the sill in hundredths of a foot. In the readings,
 `approach` gives the outward bearing in degrees clockwise from north,
 distance along the face to the center, width, sill reach in feet and
-whether the run ends on a sidewalk. The optional ninth field in a
+whether the run ends on a sidewalk. Set `panel` to false when the
+evidence rules out guessing an opening from the paving alone.
+The optional ninth field in a
 drawing stores the source peak, illustrated peak and ridge offset in
 twentieths of a foot. Positive offsets run left of the roof axis.
+On an adjusted City mesh the ninth field holds the vertex and index
+signature, original base in feet and either a signed vertical offset
+in twentieths of a foot or a list of `facets`. Each item in that list
+gives the upper vertex index and its changes east, north and up in
+thousandths of a foot. The precision keeps adjoining faces aligned.
+A tenth field can give a traced paving outline in
+local feet east and north. It must fit inside its parcel, beside the
+outline and clear of existing drives.
 
 A cover stores hexadecimal color, a low-slope flag and optional material,
 details and tones. Each tone gives the east and north gradients of one
@@ -235,7 +346,9 @@ depth and height in feet. A seam group substitutes count for width and
 spacing for height. At 114 Reed St the subdued lines use one low
 fold per seam. The taller ribs have a separate cap. Bands and folded ridge caps end in a hexadecimal
 color. The fitter turns a ridge reading into two bands with a shared
-edge, retaining extra precision in their locations and angles.
+edge, retaining extra precision in their locations and angles. A
+`hood` or `boxcap` uses the same paired planes. One upright sits
+on their shared edge at the observed distance along the ridge.
 The packed detail gives part, east and north in
 tenths of a foot, angle in milliradians, width and depth in tenths,
 two gradients scaled by 10,000, level in hundredths, count, and spacing

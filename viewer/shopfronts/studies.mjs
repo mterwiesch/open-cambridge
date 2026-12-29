@@ -11,6 +11,33 @@ import { secondary } from "./joinery.mjs";
 // First pair on a mapped street, second just inside the selected solid.
 // Coordinates in Walk east and north feet, checked by street picking.
 const views = {
+  // The parcel pin faces the side drive. Keep the post and the
+  // timber entrance in view on the narrow portrait screen.
+  5155: [775,-3629,756,-3610],
+  // The Harvard parcel label aims at the side. Face 126 on Prospect.
+  14799: [2758,-3573,2792,-3590],
+  // The parcel pin opens on the back wall along Pleasant. The address
+  // point on 641-1 is on River, in the recess under the long cornice.
+  4588: [831,-5164,846,-5189],
+  // The lot centre faces the garage. Follow the brick walk to 488.
+  5006: [989,-3904,969,-3930],
+  // The current entrance is under the right bay of the lower building.
+  14155: [3627,-5308,3634,-5273],
+  // Face the three rounded panes across the Main and Cherry intersection.
+  14152: [3931,-5338,3969,-5305],
+  // From Franklin, both canopied entrances face the camera across the lot.
+  4767: [1652,-4718,1592,-4748],
+  // The lot centre is behind the tree in the phone view.
+  14374: [3675,-4384,3699,-4394],
+  // Look back along Huron to see both returns and the hanging sign.
+  10444: [-5060,1684,-5018,1691],
+  // Look between the street trees toward the deep entrance at 221.
+  10541: [-5306,1701,-5310,1733],
+  // The cleaner's entrance sits on the small diagonal between the
+  // Huron and Concord shops. The ordinary lot view centers a pole.
+  16803: [-5166,1614,-5205,1602],
+  // From Huron both leaves of the market entrance clear the utility pole.
+  10288: [-5158,1582,-5136,1556],
   // Stay on Cambridge, clear of the club's street tree and the
   // residential end of the long shop at Norfolk.
   7140: [4245,-1738,4221,-1771],

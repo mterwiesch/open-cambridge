@@ -5,8 +5,9 @@ import unittest
 import numpy as np
 import shapely as geo
 from drive import Drives, fit, observed
+from facets import fit_facets, surface_masks
 from fit import read
-from grade import fit_at_grade
+from grade import fit_at_grade, move_eaves
 from make_drawings import check_height, panel_span, place, ridge_bands
 
 
@@ -111,6 +112,24 @@ class TestSurvey(unittest.TestCase):
         drives.drives = indexed(a, geo.box(-5, 8, 5, 21))
         self.assertIsNone(drives.opening(building(), lot, both))
 
+    def test_traced_paving_stays_inside_the_lot_and_ends_at_the_walk(self):
+        lot = [None] * 8 + [[[[-200, -250, 200, -250, 200, 250, -200, 250]]]]
+        drives = Drives.__new__(Drives)
+        walk = [geo.box(-20, -23, 20, -20)]
+        drives.drives = [], geo.STRtree([])
+        drives.walks = walk, geo.STRtree(walk)
+        pad = [[-5, -8.1], [-5, -20], [5, -20], [5, -8.1]]
+        self.assertEqual(drives.apron(building(), lot, pad), pad)
+        for point in [[-21, -20], [-5, -21], [-5, -7], [6, -19]]:
+            with self.assertRaises(ValueError):
+                drives.apron(building(), lot, [pad[0], point, *pad[2:]])
+        with self.assertRaises(ValueError):
+            drives.apron(building(), lot, [[-5, -9], *pad[1:3], [5, -9]])
+        drive = [geo.box(-1, -17, 1, -16)]
+        drives.drives = drive, geo.STRtree(drive)
+        with self.assertRaises(ValueError):
+            drives.apron(building(), lot, pad)
+
     def test_inset_wall_requires_a_continuous_apron_to_the_drive(self):
         g = geo.box(-12, -8, 12, 8)
         f = [-12, -7, 0, -1, 24]
@@ -167,7 +186,9 @@ class TerrainTest(unittest.TestCase):
         result = fit_at_grade(self.site, data, self.frame())
         self.assertEqual(result.level, [240, 240, 0])
         self.assertAlmostEqual(result.check(12, self.frame())[1], 0)
-        self.assertIsNone(fit_at_grade(self.site, scan(lambda x, y: 12), self.frame()).level)
+        self.assertIsNone(
+            fit_at_grade(self.site, scan(lambda x, y: 12), self.frame()).level
+        )
 
     def test_disjoint_squares_check_the_fit_without_setting_its_height(self):
         data = scan(lambda x, y: 10.5)
@@ -202,6 +223,121 @@ class TerrainTest(unittest.TestCase):
         self.assertIsNone(result.check(12, frame))
         self.assertIsNone(fit_at_grade(mesh, data, self.frame(peak=10)))
 
+    def test_one_offset_follows_the_actual_old_and_drawn_triangles(self):
+        b = self.site[:-1] + [["existing"]]
+        reading = {"signature": 123, "base": 0}
+        for delta in (-1.5, 1.25):
+            data = scan(lambda x, y, shift=delta: gable(x, y) + shift)
+            held = np.sum(np.floor(data[:, :2] / 3), axis=1) % 2 == 1
+            check = held & (data[:, 3] == 6)
+            data[check, 2] += 0.08
+            fit = move_eaves(b, data, self.frame(), reading)
+            self.assertEqual(fit.level["offset"], round(20 * delta))
+            self.assertNotIn("offset", reading)
+            errors = fit.check(self.frame(), self.frame(peak=12 + delta))
+            np.testing.assert_allclose(errors, [abs(delta + 0.08), 0.08])
+            with self.assertRaisesRegex(ValueError, "facets disagree"):
+                fit.check(self.frame(), self.frame(peak=12 + delta, shift=0.6))
+            data[check, 2] += 0.85
+            self.assertIsNone(move_eaves(b, data, self.frame(), reading))
+
+    def test_offset_crest_pitch_and_side_fall_use_separate_check_points(self):
+        b = self.site[:-1] + [["existing"]]
+        proof = {"signature": 123, "base": 0}
+        ridge = [[2, 0, 1000], [3, 0, 1000]]
+        profile = {"fit": "both", "ridge": ridge}
+
+        def actual(x, y):
+            side = np.where(y < 1, (1 - y) / 9, (y - 1) / 7)
+            return 13 - 5.4 * side + 0.04 * x + 0.02 * y
+
+        points = scan(actual)
+        check = (np.sum(np.floor(points[:, :2] / 3), axis=1) % 2 == 1) & (
+            points[:, 3] == 6
+        )
+        points[check, 2] += 0.075
+        frame = self.frame()
+        result = fit_facets(b, points, frame, proof, profile)
+        self.assertNotIn("facets", proof)
+        interior = geo.contains_xy(
+            geo.box(-12, -8, 12, 8).buffer(-1.2), *points[:, :2].T
+        )
+        np.testing.assert_array_equal(
+            result.points[result.test], points[check & interior]
+        )
+        corrected = self.frame(shift=1)
+        v = np.reshape(corrected[1][2], (-1, 3))
+        corrected[1][2] = (
+            np.column_stack((v[:, :2], actual(*v[:, :2].T))).ravel().tolist()
+        )
+        for i, x, y, z in result.level["facets"]:
+            observed = np.reshape(frame[1][2], (-1, 3))[i]
+            expected = np.reshape(corrected[1][2], (-1, 3))[i]
+            np.testing.assert_allclose(observed + np.array([x, y, z]) / 1000, expected)
+        self.assertAlmostEqual(result.check(frame, corrected)[1], 0.075)
+        points[check, 2] += 0.3
+        self.assertIsNone(fit_facets(b, points, frame, proof, profile))
+
+    def test_a_new_pitch_needs_support_and_a_valid_crest(self):
+        b = self.site[:-1] + [["existing"]]
+        data = scan(lambda x, y: 12.4 - 0.31 * abs(y))
+        profile = {"fit": "pitch"}
+        proof = {"signature": 123, "base": 0}
+
+        def read_profile(points=data, record=proof, study=profile):
+            return fit_facets(b, points, self.frame(), record, study)
+
+        self.assertIsNotNone(read_profile())
+        for changes in (
+            [[0, 0, 300]],
+            [[2, 88.4, 0]],
+            [[2, 0, 80], [2, 0, 80]],
+            [[3, 0, 2250]],
+            [[6, 0, 0]],
+            [[-1, 0, 0]],
+        ):
+            self.assertIsNone(read_profile(study=dict(profile, ridge=changes)))
+        self.assertIsNone(read_profile(record=dict(proof, base=0.25)))
+        self.assertIsNone(read_profile(data[data[:, 3] != 2]))
+        self.assertIsNone(read_profile(data[(data[:, 0] < 0) | (data[:, 1] < 0)]))
+        self.assertIsNone(read_profile(scan(lambda x, y: gable(x, y) + 0.7)))
+
+    def test_disconnected_wing_cannot_supply_a_planes_check_points(self):
+        part = np.array([[0, 0, 8], [0, 2, 8], [2, 0, 9]])
+        other = np.array([[0, 2, 8], [2, 0, 9], [2, 2, 9]])
+        faces = np.stack((part, other, part + [0, 5, 0]))
+        pts = np.array([[1, 0.5], [1, 1.5], [1, 5.5], [1, 0.8]])
+        heights = np.array([8.5, 8.5, 8.5, 12])
+        masks = {tuple(m) for m in surface_masks(faces, pts, heights)}
+        self.assertEqual(
+            masks, {(True, True, False, False), (False, False, True, False)}
+        )
+
+    def test_small_crest_triangle_uses_its_own_extent(self):
+        small = [[0, 0, 10], [12, 9, 6], [0.18, 0, 10.001]]
+        main = [[0, 0, 10], [-12, 9, 6], [12, 9, 6]]
+        points = np.array([[-6, 6], [0.1, 0.04]])
+        z = 10 - 4 * points[:, 1] / 9
+        for pair in ([small, main], [main, small]):
+            groups = list(surface_masks(np.array(pair), points, z))
+            np.testing.assert_array_equal(groups, [[True, True]])
+        small[2][2] = 10.15
+        self.assertEqual(
+            len(list(surface_masks(np.array([small, main]), points, z))), 2
+        )
+
+    def test_a_new_pitch_or_incomplete_end_cannot_move_the_eaves(self):
+        b = self.site[:-1] + [["existing"]]
+        reading = {"signature": 123, "base": 0}
+        data = scan(lambda x, y: gable(x, y) - 1.5)
+        self.assertIsNone(move_eaves(self.site, data, self.frame(), reading))
+        self.assertIsNone(move_eaves(b, data, self.frame(high=18), reading))
+        self.assertIsNone(move_eaves(b, data, self.frame(high=np.nan), reading))
+        self.assertIsNone(move_eaves(b, data, self.frame(), dict(reading, base=0.1)))
+        self.assertIsNone(move_eaves(b, data[data[:, 0] < 4], self.frame(), reading))
+        data[(data[:, 3] == 6) & (data[:, 0] > 0) & (data[:, 1] > 0), 2] += 0.38
+        self.assertIsNone(move_eaves(b, data, self.frame(), reading))
+
     def test_narrowing_keeps_the_center_direction_and_approach(self):
         ends = [-500, -650, 460, 630]
         self.assertEqual(panel_span(ends, 15), [-470, -610, 430, 590])
@@ -212,6 +348,18 @@ class TerrainTest(unittest.TestCase):
 
 
 class CoverTest(unittest.TestCase):
+    def test_the_checked_rectangle_contains_both_end_seams(self):
+        points = [[x, y, 9] for y in (-6, 6) for x in (-8, 8)]
+        faces = np.array(points)[[[0, 1, 2], [1, 2, 3]]]
+        for count, expected in [(9, 116), (4, 45)]:
+            row = ["seams", 0, 0, count, 8, 1.42]
+            strip = place(row, faces, 0, np.zeros(2), 0)
+            self.assertEqual(strip[4], expected)
+            self.assertGreaterEqual(strip[4] / 10, (count - 1) * 1.42 + 0.166)
+            center = np.array([8 - (expected - 1) / 20, 0])
+            with self.assertRaisesRegex(ValueError, "roof boundary"):
+                place(row, faces, 0, center, 0)
+
     def test_cap_needs_two_opposed_planes_under_both_halves(self):
         points = [[x, y, 12 - abs(y) / 2] for y in (-8, 0, 8) for x in (-12, 12)]
         faces = np.array(points)[[[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]]]
@@ -224,6 +372,20 @@ class CoverTest(unittest.TestCase):
             ridge_bands(cap, faces[:2], *args)
         with self.assertRaisesRegex(ValueError, "span"):
             ridge_bands(cap, faces, 0, np.array([0, 1]), 0)
+
+    def test_projection_follows_the_sloping_ridge_without_passing_its_end(self):
+        points = [
+            [x, y, 12 - abs(y) / 2 + 0.01 * x] for y in (-8, 0, 8) for x in (-12, 12)
+        ]
+        faces = np.array(points)[[[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]]]
+        for kind in ("hood", "boxcap"):
+            cap = [kind, 10, 0.01, 2, 2, 1.7, "676a6a"]
+            left, right = ridge_bands(cap, faces, 0, np.zeros(2), 0)
+            self.assertEqual(left[1:9], [100, 5, 0, 20, 10, 100, 5000, 1185])
+            self.assertEqual(right[1:9], [100, -5, 0, 20, 10, 100, -5000, 1185])
+            for x, y in ((11.1, 0), (-11.1, 0), (0, 0.35)):
+                with self.assertRaisesRegex(ValueError, "span"):
+                    ridge_bands(cap, faces, 0, np.array([x - 10, y]), 0)
 
     def test_bands_have_a_color_and_round_marks_require_a_level_surface(self):
         v = np.array([[-8, -6, 12], [8, -6, 12], [8, 6, 9], [-8, 6, 9]])

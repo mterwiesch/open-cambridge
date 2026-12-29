@@ -17,6 +17,7 @@ import { walkWaterfront, waterfrontProfile } from "./walk-waterfront.mjs";
 import { setRiverConditions } from "./memorial-water.mjs";
 import { describe as describeRiver, gauge, live as liveRiver, lookConditions } from "../river/conditions.mjs";
 import { campusFade, parkFade, parkRange, parkWeight } from "./walk-groves.mjs";
+import { distantHeight, skylineHeight, skylineStyle } from "./walk-heights.mjs";
 import { streetCanopy } from "./walk-canopy.mjs";
 import { visibleTrim } from "./window-mask.mjs";
 import { groundJobs } from "./walk-ground.mjs";
@@ -34,21 +35,23 @@ import { dogFor, dogs } from "./walk-dogs.mjs";
 import { walkerPanel } from "./walker-panel.mjs";
 import { parkTrees } from "./memorial-park.mjs";
 import { createFooting } from "./walker-footing.mjs";
+import { createKaiju, lumber, playBlast, playStep, spelling } from "./kaiju.mjs";
 import { streetContact } from "./street-contact.mjs";
 import { nearBrook } from "./avenue-brook.mjs";
 import { campusCanopy } from "./avenue-campus.mjs";
 import { boathouseGrove } from "./district-riverside.mjs";
 import { addDecks } from "./neighborhoods/decks.mjs";
 import { houseOpenings, residentialFronts } from "./homes/index.mjs";
+import { elmwoodTrees } from "./homes/elmwood-trees.mjs";
 import { clearYardDoors } from "./outbuildings/crowns.mjs";
 import { useHouseShell, studyRoofs } from "./residential-studies.mjs";
 import { projectSources } from "./commercial.mjs";
 import { exteriorSource } from "./district-sources.mjs";
 import { districtStops, districtStop, districtFocus } from "./district-stops.mjs";
 import { gateOpenings, gates } from "./neighborhood-gates.mjs";
-import { stationWork, districtStudy, districtSites, districtSeats, districtLayer, terraceLift, districtHeight } from "./districts.mjs";
+import { stationWork, districtStudy, districtSites, districtSeats, districtLayer, terraceLift } from "./districts.mjs";
 import { drawnOnFootprint } from "./shared-peak.mjs";
-import { studyFor, estimatedHeight, illustrationHeight } from "./avenue-catalog.mjs";
+import { studyFor, estimatedHeight } from "./avenue-catalog.mjs";
 import { avenueStops, avenuePlace } from "./avenue-route.mjs";
 import { bridgeAt, bridgeLink, matchBridges, namesBridge } from "./bridge-search.mjs";
 import { photoLinks } from "./avenue-sources.mjs";
@@ -62,7 +65,7 @@ import { riverPatch, walkingHeight } from "./river-street.js";
 import { bearing as riverYaw, grid as riverGrid, onBlock, sidewalk, stops } from "./river-route.mjs";
 import { placeView } from "./place-view.js";
 import { addHarvardSquare, drawnHere, oldPlaza, paveSquare, squareLamps, squareTrees, twinGlobe, yieldTraffic } from "./harvard-square.js";
-import { nearHarvard, squareBuilding, specHeight } from "./harvard-square-data.mjs";
+import { nearHarvard, squareBuilding } from "./harvard-square-data.mjs";
 import { addLandmarks, prepareStata, landmarkFor, landmarks } from "./campus/landmarks.mjs";
 import { createFoundryFront, foundryDoor, foundryLot, foundryPhoto, foundryRow, oldFence,
   isFoundry, oldVestibule } from "./foundry.mjs";
@@ -145,8 +148,8 @@ import { eliotUnderpass } from "./eliot-bridge.mjs";
 import { besideTracks, belowLongfellow, clearing as longfellowGround } from "./longfellow-bridge.mjs";
 import { riverCrossings, walkSurface } from "./walk-surface.mjs";
 import { name as newell, near as nearNewell, clearing as newellGround, newellBoathouse } from "./newell-boathouse.mjs";
-import { riverParkSteps, riverDistance, nearMemorial, memorialDistance, memorialRecords, illustrateBankSteps, courtBuildings, courtWingHeight, localStreets } from "./memorial-layer.mjs";
-import { selectPilot, buildPilot, mountPilot, cityShapes } from "./pilot.js";
+import { riverParkSteps, riverDistance, nearMemorial, memorialDistance, memorialRecords, illustrateBankSteps, courtBuildings, localStreets } from "./memorial-layer.mjs";
+import { selectPilot, buildPilot, mountPilot, cityShapes, walkPilot } from "./pilot.js";
 import { streetViewURL, gridHeading } from "./streetlinks.mjs";
 import { createTrips } from "./trips.js";
 import { frameBoat, frameRide, rideHeading, seatRide } from "./ride-camera.js";
@@ -172,10 +175,12 @@ import { moored } from "./memorial-river.mjs";
 import { cambridgeClock, carTime } from "../traffic/model.mjs";
 import { commuteCar, DAY_NAMES, readCars, walkTraffic } from "./walk-traffic.js";
 import { ridersPanel } from "./riders-panel.mjs";
-import { walkRiders } from "./walk-riders.js";
-import { createRouter } from "./commute-route.mjs";
-import { buildPath, createSurfaces } from "./commute-path.mjs";
+import { bikeCity, walkRiders } from "./walk-riders.js";
+import { lanes } from "../bikes/ride.mjs";
+import { bikeGraph, createRouter } from "./commute-route.mjs";
+import { bikePath, buildPath, createSurfaces } from "./commute-path.mjs";
 import { allowance, createCommute, drawnSpeed, nextBlock, rollBike, substeps, tripInstant, tripStatus, turnRate, duck, underBridge } from "./commute.mjs";
+import { createTripMap, drawRoute } from "./commute-map.mjs";
 import { createCommutePanel } from "./commute-panel.mjs";
 import { busCard } from "./bus.js";
 import { carFreeData, version, viewName } from "./car-free.js";
@@ -282,6 +287,7 @@ let dressing = null, // the wardrobe form
   yawAhead = 0, // radians the guided camera has yet to turn at a corner
   walkerHint = false,
   cameraSettling = false,
+  kaiju = null, // the monster of kaiju.mjs, while someone is one
   wardrobe = null; // The street view to return to while the character is being dressed
 let bike = createBikeState(),
   bikeMouseYaw = 0,
@@ -1270,24 +1276,36 @@ function getOff(message, dropOff) {
 }
 // My commute: a trip along a route found in the browser. Like the quad it counts as a car for the
 // view and the exits, and `ride.trip` marks what differs. viewer/commute.mjs keeps its time.
-let commute = null, commuteTools = null, planned = null, ownCar = null, cityRoads = null,
+let commute = null, commuteTools = {}, planned = null, ownCar = null,
   tripSky = null; // the moment a commute lights the scene for, in place of the visitor's sky
 const tripPaths = new WeakMap();
-async function planTrip({ from, to, mode }) {
-  commuteTools ??= dataFile("walk/commute-graph.json.gz?v=@@COMMUTE@@")
-    .then((graph) => ({ router: createRouter(graph), surfaces: createSurfaces(streets) }));
-  const { router, surfaces } = await commuteTools.catch((err) => {
-    commuteTools = null; // a later try can load it
+// Bikes take the simulated bikes' streets and lanes. Everyone else takes the City's street lines.
+const TRIP_TOOLS = {
+  bike: async () => {
+    const { city: bikes, lanes: spots } = await bikeCity(), paths = lanes(bikes, spots);
+    return { router: createRouter(bikeGraph(bikes)), follow: (route) => bikePath(route, bikes, paths, walls) };
+  },
+  street: async () => {
+    const router = createRouter(await dataFile("walk/commute-graph.json.gz?v=@@COMMUTE@@")), surfaces = createSurfaces(streets);
+    return { router, follow: (route) => buildPath(route, { surfaces, inside: walls.inside }) };
+  },
+};
+async function planTrip({ from, to, mode, stops }) {
+  const kind = mode === "bike" ? "bike" : "street";
+  const { router, follow } = await (commuteTools[kind] ??= TRIP_TOOLS[kind]()).catch((err) => {
+    commuteTools[kind] = null; // a later try can load it
     throw err;
   });
-  const route = router.route(from, to, mode);
+  const route = router.route(from, to, mode, stops);
   if (!route.ok) return route;
-  const path = buildPath(route, { surfaces, inside: walls.inside }), result = { ...route, seconds: path.duration };
+  const path = follow(route), result = { ...route, seconds: path.duration };
   tripPaths.set(result, path);
   return result;
 }
 function previewTrip(route) {
   planned = route;
+  $("map").toggleAttribute("data-route", !!route);
+  if (route) return tripMap.draw();
   lastUI = 0;
   dirty = true;
 }
@@ -1479,45 +1497,11 @@ function seeOwnCar() {
     cam.lookAt(x, lift + 6, -y);
   }
 }
-// The route over the streets: all of it before a trip, or the stretch nearby during one.
-function drawRoute(legs, width) {
-  ctx.beginPath();
-  for (const { points } of legs) points.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x * 10, y * 10));
-  ctx.lineCap = ctx.lineJoin = "round";
-  ctx.strokeStyle = "#1b62c4";
-  ctx.lineWidth = width;
-  ctx.stroke();
-}
-function mapTrip({ legs, start, end }) {
-  const all = legs.flatMap((leg) => leg.points), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const size = 344, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const k = Math.min(0.49, 146 / Math.max(1, ...all.map(([x, y]) => Math.hypot(x - cx, y - cy)))); // the map is round
-  if (!cityRoads) {
-    cityRoads = new Path2D();
-    for (const [, line] of streets.paths) for (let i = 0; i < line.length; i += 2) cityRoads[i ? "lineTo" : "moveTo"](line[i], line[i + 1]);
-  }
-  ctx.fillStyle = "#e3e8dc";
-  ctx.fillRect(0, 0, size, size);
-  ctx.save();
-  ctx.translate(size / 2 - k * cx, size / 2 + k * cy);
-  ctx.scale(k / 10, -k / 10);
-  ctx.strokeStyle = "#fffef7";
-  ctx.lineWidth = Math.max(152, 30 / k);
-  ctx.stroke(cityRoads);
-  drawRoute(legs, 90 / k);
-  ctx.restore();
-  for (const [[x, y], color] of [[start, "#176e7b"], [end, "#e35527"]]) {
-    ctx.fillStyle = color;
-    ctx.strokeStyle = "white";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(size / 2 + k * (x - cx), size / 2 - k * (y - cy), 13, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.stroke();
-  }
-  shownMap = null; // a click would not mean a place nearby
-}
+// The planned route on the small map, where it can be dragged.
+const tripMap = createTripMap(mini, {
+  streets: () => streets.paths, route: () => (ride?.trip ? null : planned),
+  stops: () => commute.stops, change: (stops) => commute.reroute(stops),
+});
 // Boston across the river (viewer/boston.mjs). It loads the first time the visitor comes near the
 // Charles or takes off, and stays out of the way everywhere else.
 const CLEAR_AIR = new Set(["day", "morning", "golden", "springAfterRain", "autumn", "blueHourEmber", "live"]);
@@ -1582,15 +1566,8 @@ const droneRange = () => innerWidth < 700 ? 4500 : 9000;
 // the city matters there too. Buildings close by hide most of it, and a shorter reach is enough.
 const streetRange = () => farReach(innerWidth < 700);
 const farStreets = () => !state.roof && !state.plain && !localView && !utilities.mode && !network.mode && !(trains?.visible && trains.xray);
-// Only settings that change the vertices or wall colors belong here.
-// The street grid changes height at the two raised bridge approaches.
-function distantStyle() {
-  const finish = (state.districts ? 1 : 0) | (state.textures ? 2 : 0);
-  if (!terrain.enabled) return finish;
-  return finish | 4 | (!state.plain && state.avenue ? 8 : 0) | (!state.plain && state.memorial ? 16 : 0);
-}
 function farCity(s) {
-  const flying = !!ride?.drone, show = flying || farStreets();
+  const flying = !!ride?.drone || !!kaiju, show = flying || farStreets();
   if (show && !beyond && (flying || !sceneBusy)) {
     beyond = new T.Group();
     beyond.name = "The rest of the city";
@@ -1598,9 +1575,9 @@ function farCity(s) {
       summer: summerPreview, describeTree,
       buildings: B, trees: streets.trees, from: [s.x, s.y], terrain, compact: innerWidth < 700, group: beyond,
       range: flying ? droneRange() : streetRange(),
-      settings: distantStyle,
+      settings: () => skylineStyle(state, terrain.enabled),
       onChange: () => { if (beyond.parent) dirty = true; },
-      heightOf: (b) => (state.districts ? districtHeight(b) : illustrationHeight(b)) || bankPeaks.get(b[4]) || 0,
+      heightOf: b => distantHeight(b, state, bankPeaks, terrain.enabled),
       colorOf: (b, h) => studyFor(b)?.[2] ?? skylinePaint(b, h, state.textures),
     }), () => true).catch(console.error);
   }
@@ -1963,6 +1940,14 @@ function advanceRide(dt) {
 }
 
 let fieldLight;
+function summerStreet(roof) {
+  return !roof && !state.plain && !network.mode && !utilities.mode && !(trains?.visible && trains.xray);
+}
+function fieldEnabled() {
+  return liveLook?.precipitation !== "rain" && state.light !== "rain" &&
+    (state.light === "day" || state.light === "morning" || state.light === "golden" ||
+      state.light === "blueHourEmber" || !!timedLook || !!liveLook || !!embedNight);
+}
 const summerBudget = summerPreview && performanceBudget(graphics);
 function resolution() {
   const dpr = summerBudget ? summerBudget.ratio(innerWidth,innerHeight,devicePixelRatio)
@@ -2105,12 +2090,12 @@ function blockTrees(x, y) {
 }
 // A commute loads the road ahead of it. Everything else loads around the camera.
 let buildSeconds = 8; // how long the last block took while the visitor kept moving
-const riding = () => bikeActive() || !!ride?.drone;
+const riding = () => bikeActive() || !!ride?.drone || !!kaiju;
 function loadCenter() {
   const s = at(), d = ride?.craft;
   if (ride?.trip && ride.center) return ride.center;
   if (!riding()) return blockCenter(s);
-  return aimAhead([s.x, s.y], d ? [d.vx, d.vy] : [bike.speed * Math.sin(state.yaw), bike.speed * Math.cos(state.yaw)], buildSeconds);
+  return aimAhead([s.x, s.y], d ? [d.vx, d.vy] : kaiju ? [motion.drive * Math.sin(motion.heading), motion.drive * Math.cos(motion.heading)] : [bike.speed * Math.sin(state.yaw), bike.speed * Math.cos(state.yaw)], buildSeconds);
 }
 async function loadBlock(force = false) {
   const center = loadCenter();
@@ -2122,6 +2107,12 @@ async function loadBlock(force = false) {
   building = true;
   sceneStatus();
   try {
+    // Start the light request alongside the building work. Use the eye
+    // because the block center can run well ahead of a bike or a drone.
+    if (fieldLight && state.grade && summerStreet(state.roof && !ride?.pose) && fieldEnabled()) {
+      const eye = at();
+      fieldLight.prepare(eye.x, eye.y, embedNight ? "live" : state.light, timedLook ?? liveLook ?? embedNight);
+    }
     await buildBlock(seq, x, y, force);
   } finally {
     if (seq === stamp) {
@@ -2340,10 +2331,11 @@ function* assembleBlockSteps(seq, x, y, force, bank, station, missing, records, 
   const retain = new Set();
   for (const b of group)
     if (((!b[6] && b[1] >= 55) || b[6]?.[4] >= 120) && byId.get(b[0]) === b) retain.add(b[0]);
-  const sites = state.plain ? [] : selectPilot(x, y, 485 + stride, omit, retain).filter(({ id }) => {
-    const b = byId.get(id);
-    return !b || (keep(b) && !campus.has(b));
-  });
+  const sites = [];
+  if (!state.plain) for (const site of selectPilot(x, y, 485 + stride, omit, retain)) {
+    const b = byId.get(site.id);
+    if (!b || (keep(b) && !campus.has(b))) sites.push(walkPilot(site, b, nearby));
+  }
   // Nearby and distant views must agree about who draws each shell.
   // Retain the waterfront studies for authored wings, towers and terraces.
   const houseRows = new Set();
@@ -2446,19 +2438,7 @@ function* assembleBlockSteps(seq, x, y, force, bank, station, missing, records, 
       // A color for one front must not cover the rest of the shell.
       return study?.blank ? study.tone : skylinePaint(b, height, state.textures);
     },
-    displayHeight(b) {
-      const square = squareBuilding(b);
-      if (square && !isAvenueStudy(b)) return specHeight(square);
-      const wing = state.memorial && courtWingHeight(b);
-      if (wing) return wing;
-      const h = state.districts ? districtHeight(b, frontages) : illustrationHeight(b);
-      // Where the waterfront study supplies the illustrated shell,
-      // its roof must meet the skyline even outside the downloaded area.
-      const peak = state.memorial && bankPeaks.get(b[4]);
-      if (peak && !b.business?.peak && !(state.avenue && studyFor(b)) &&
-          !(state.districts && districtStudy(b, terrain.enabled))) return peak;
-      return h || peak || 0;
-    },
+    displayHeight: b => skylineHeight(b, state, bankPeaks, terrain.enabled, frontages),
   };
   const street = stage.street = avenueFronts
     ? yield* avenueLayerSteps({
@@ -2495,7 +2475,7 @@ function* assembleBlockSteps(seq, x, y, force, bank, station, missing, records, 
   }
   yield;
   if (fittings) drapeDetails(fittings, terrain);
-  if (street?.life) drapeDetails(street.life, terrain);
+  if (street?.life) yield* drapeDetailsSteps(street.life, terrain);
   else if (street?.brookTrees) drapeDetails(street.brookTrees, terrain);
   if (!sites.length && buildings) prepared = yield buildings;
   const buffers = pending ? yield pending : null;
@@ -2575,6 +2555,13 @@ function* assembleBlockSteps(seq, x, y, force, bank, station, missing, records, 
       for (const [east, north] of furnishPlaza(h, plaza, group)) added.tree(east, -north, 9);
       drapeSquareDetails(h, furnitureStart, terrain);
       added.finish();
+    }
+    // Plant only the beds belonging to successfully drawn house fronts.
+    // They follow the illustrated terrain without changing the tree inventory.
+    if (homes?.shrubs.length) {
+      const beds = greenery(T, t, 0, { castShadows: true });
+      for (const shrub of homes.shrubs) beds.shrub(...shrub);
+      beds.finish();
     }
     yield;
     yield* drapeTreeSteps(t, terrain);
@@ -2766,7 +2753,11 @@ function* mapPaths(group, x, y) {
   return { roads, shapes, lots };
 }
 function updateMap(s) {
-  if (planned && !ride?.trip) return mapTrip(planned);
+  if (planned && !ride?.trip) return tripMap.draw();
+  if (mini.width !== 344) {
+    mini.width = mini.height = 344;
+    mini.removeAttribute("title");
+  }
   const size = 344,
     center = 172,
     k = 0.49;
@@ -2788,7 +2779,7 @@ function updateMap(s) {
   ctx.strokeStyle = "#fffef7";
   ctx.lineWidth = 152;
   ctx.stroke(mapRoads);
-  if (ride?.route) drawRoute(ride.route.legs, 110);
+  if (ride?.route) drawRoute(ctx, ride.route.legs, 110);
   ctx.restore();
   ctx.save();
   ctx.translate(center, center);
@@ -3770,14 +3761,19 @@ function draw() {
       }
     }
   } else {
-    if (cam.near !== STREET_NEAR) {
-      cam.near = STREET_NEAR;
+    // The kaiju sees for miles, which needs finer depth.
+    const nearPlane = kaiju?.size > 0.5 ? 2 : STREET_NEAR;
+    if (cam.near !== nearPlane) {
+      cam.near = nearPlane;
       cam.updateProjectionMatrix();
     }
     const riding = bikeActive();
     const eyeY = standingHeight(s.x, s.y) + (riding ? BIKE_EYE_HEIGHT + bike.bob : WALK_EYE_HEIGHT);
     cam.up.set(0, 1, 0);
-    if (chasing()) followWalker(s);
+    if (kaiju) {
+      if (cam.view?.enabled) cam.clearViewOffset();
+      kaiju.draw(cam, { yaw: state.yaw, tilt: state.tilt, zoom: walkerZoom, first: walker.view === "first" });
+    } else if (chasing()) followWalker(s);
     else {
       const hop = motion.feet === null ? 0 : Math.max(0, motion.feet - standingHeight(s.x, s.y));
       cam.position.set(s.x, eyeY + hop, -s.y);
@@ -3796,7 +3792,7 @@ function draw() {
     }
   }
   const abroad = !!ride && !ride.seat && (!!ride.rider || (!!ride.trip && ride.trip.mode !== "drive"));
-  if (person && !chasing() && !abroad) person.group.visible = false;
+  if (person && (kaiju || !chasing()) && !abroad) person.group.visible = false;
   showWalkerControls();
   yieldTraffic(roof ? null : s, solids, carsShown());
   if (cars) {
@@ -3804,7 +3800,10 @@ function draw() {
   }
   if (summerPreview) summerTime.value = streetTime;
   lighting.setFog(state.plain, roof);
-  if (avenue?.life) avenue.life.visible = !roof;
+  if (avenue?.life) {
+    avenue.life.visible = !roof;
+    if (!roof) avenue.life.userData.focusFigures?.(s.x, s.y, terrain);
+  }
   if (skyline) skyline.visible = !roof;
   const longView = (avenue?.life || river?.visible) && !roof;
   if (river?.visible) {
@@ -3847,7 +3846,7 @@ function draw() {
   const nearRiver = acrossTheRiver(cx, cy, roof);
   const overRiver = nearRiver && !!boston;
   const farther = farCity(s);
-  const far = nearRiver ? bostonFar() : ride?.drone ? droneRange() + 500 :
+  const far = nearRiver ? bostonFar() : ride?.drone || kaiju ? droneRange() + 500 :
     state.plain || roof ? 1450 : farther ? streetRange() + 500 : 2200;
   if (cam.far !== far) {
     cam.far = far;
@@ -3866,6 +3865,7 @@ function draw() {
     const up = clamp((ride.craft.z - terrain.elevationAt(s.x, s.y) - 20) / 130, 0, 1);
     city.fog.density += (Math.min(city.fog.density, innerWidth < 700 ? 0.0004 : 0.00024) - city.fog.density) * up;
   }
+  if (kaiju) city.fog.density += (Math.min(city.fog.density, innerWidth < 700 ? 0.0004 : 0.00024) - city.fog.density) * kaiju.size;
   // From over the river or Boston, Cambridge shows through the same clear air as the skyline does.
   const airy = nearRiver && (CLEAR_AIR.has(state.light) || (graphics === "full" && state.light === "time")) && !liveLook?.precipitation;
   if (airy) {
@@ -3877,7 +3877,7 @@ function draw() {
   if (overRiver) boston.update(city.fog.density, airy);
   neighbors.update({
     x: cx, y: cy, scene: city, show: !roof && !state.plain && !localView && !utilities.mode && !network.mode,
-    reach: ride?.drone ? droneRange() : overRiver ? (innerWidth < 700 ? 1500 : 4500) : 900,
+    reach: ride?.drone || kaiju ? droneRange() : overRiver ? (innerWidth < 700 ? 1500 : 4500) : 900,
     density: city.fog.density, river: overRiver && airy ? haze.value : city.fog.density, leaves: state.light === "autumn" ? 0xffb060 : 0xffffff,
   });
   visibleTrim(solids, cam, shadowFade.value);
@@ -3947,13 +3947,12 @@ function draw() {
   }
   let summerPass = !pocket.matches;
   if (summerPreview) {
-    const illustrated = !roof && !state.plain && !network.mode && !utilities.mode && !(trains?.visible && trains.xray);
-    const enabled = !wet && (state.light === "day" || state.light === "morning" ||
-      state.light === "golden" || state.light === "blueHourEmber" || !!timedLook || !!liveLook || !!embedNight);
+    const illustrated = summerStreet(roof);
+    const enabled = fieldEnabled();
     summerPass ||= illustrated && enabled;
     const ready = fieldLight.update(cam, illustrated && state.grade && enabled,
       embedNight ? "live" : state.light, timedLook ?? liveLook ?? embedNight);
-    const status = ready ? "ready" : "ambient";
+    const status = ready && !fieldLight.settling ? "ready" : "ambient";
     if(canvas.dataset.summerLight !== status) canvas.dataset.summerLight = status;
     summerWater(renderer, city, cam, illustrated && !wet, ground, skybox,
       pocket.matches ? Math.min(1,summerBudget.tier) : summerBudget.tier, streetTime);
@@ -3969,7 +3968,7 @@ function draw() {
   retiring.afterDraw();
   refreshHUD(s);
   if (sceneBusy) sceneStatus();
-  dirty = !roof && !!canopy?.settling;
+  dirty = !roof && !!(canopy?.settling || fieldLight?.settling);
 }
 // Keep the river comparison at one elevation. Use a drawn landing
 // only in the block and mode in which the walker can see it.
@@ -4056,6 +4055,7 @@ function followWalker(s) {
 }
 // Walk with WASD, run with Shift and jump with Space, in either view.
 function controlWalker(dir, dt) {
+  if (kaiju) return controlKaiju(dir, dt);
   const third = thirdPerson();
   const speed = footSpeed(state.pace, held.has("Shift"));
   if (dir) stepsAhead = 0;
@@ -4082,7 +4082,74 @@ function controlWalker(dir, dt) {
   motion = { ...motion, drive: Math.min(drive, moved / dt + 1.5) };
   dirty = true;
 }
+// Typing "kaiju" on foot turns the visitor into a giant squid (kaiju.mjs), and typing it again,
+// or Escape, turns them back. Their character is not touched or saved.
+const typedKaiju = spelling();
+function setKaiju(on) {
+  if (on) {
+    roofs ??= roofMap(renderer);
+    if (kaiju) kaiju.stay();
+    else kaiju = createKaiju(city, {
+      ground: standingHeight, top: (x, y) => roofs.top(x, y), still: () => reducedMotion.matches,
+      onStep: (hard) => { if (!$("music").muted) playStep(hard); },
+    });
+    openWardrobe(false);
+    closeDetails();
+    stepsAhead = 0;
+    motion = { ...stepMotion(createMotion(), { ...at(), yaw: state.yaw, dt: 0 }), arriving: false };
+    inkBlast();
+    notice("KAIJU MODE · Shift to charge · Space for ink · Esc to turn back", 5200);
+  } else if (kaiju && !kaiju.leaving) kaiju.leave();
+  dirty = true;
+}
+function inkBlast() {
+  if (kaiju.blast() && !$("music").muted) playBlast();
+  dirty = true;
+}
+function endKaiju() {
+  kaiju.dispose();
+  kaiju = null;
+  motion = createMotion();
+  // It walks through houses. A person who was left inside one goes back to the street.
+  const { x, y } = at();
+  if (foot && walls.inside(x, y)) foot = null;
+  dirty = true;
+  if (!localView) loadBlock().catch(error);
+}
+function controlKaiju(dir, dt) {
+  const running = held.has("Shift"), pace = state.pace === "stroll" ? 0.6 : state.pace;
+  if (dir) stepsAhead = 0;
+  if (!dir && (state.auto || stepsAhead)) {
+    const drive = Math.min(88, 30 * pace);
+    motion = { ...motion, drive, keyed: false, steering: false };
+    if (state.auto) return step(drive * dt);
+    const feet = Math.sign(stepsAhead) * Math.min(Math.abs(stepsAhead), drive * dt);
+    stepsAhead -= feet;
+    return step(feet);
+  }
+  motion = lumber(motion, { dir, running, pace, size: kaiju.size, dt, turning: thirdPerson() });
+  const { step: [x, y], drive } = motion;
+  if (drive) roam([x / (drive * dt), y / (drive * dt)], drive * dt);
+}
+function moveKaiju(dt) {
+  // Rides, races, the roof view and local places have cameras of their own.
+  if (!onFoot() || document.body.dataset.racing) return endKaiju();
+  if (!dt) return;
+  const s = at();
+  // The roofs on screen, so that its arms can find a way between them.
+  roofs.update(solids, s.x, s.y);
+  if (yawAhead) {
+    const turn = Math.abs(yawAhead) < 0.004 ? yawAhead : yawAhead * (1 - Math.exp(-2 * dt));
+    state.yaw += turn;
+    yawAhead -= turn;
+  }
+  motion = stepMotion(motion, { ...s, yaw: state.yaw, dt });
+  const facing = walker.view === "first" ? state.yaw : motion.heading;
+  if (!kaiju.tick(dt, { ...s, heading: facing, speed: motion.speed, yaw: state.yaw })) return endKaiju();
+  dirty = true;
+}
 function jumpWalker() {
+  if (kaiju) return inkBlast();
   if (motion.x === null) motion = { ...stepMotion(motion, { ...at(), yaw: state.yaw, dt: 0 }) };
   const { x, y } = at();
   motion = leap(motion, standingHeight(x, y) + (thirdPerson() ? footing.to : 0));
@@ -4090,6 +4157,7 @@ function jumpWalker() {
   dirty = true;
 }
 function moveWalker(dt) {
+  if (kaiju) return moveKaiju(dt);
   if (!onFoot() && !cycling()) {
     if (motion.drive || motion.feet !== null) motion = createMotion();
     return;
@@ -4159,6 +4227,7 @@ function setWalkerView(view, remember = true) {
 function openWardrobe(open) {
   if (open === !!wardrobe) return;
   if (open) {
+    if (kaiju) endKaiju();
     setWalk(false);
     closeDetails();
     closeTurnMenu();
@@ -4297,9 +4366,13 @@ function turnToPath() {
 function towardDock(feet) {
   return foot && onFoot() && state.districts && riverOpen() && !pendingTurn && dockApproach(foot, state.yaw, feet);
 }
+const stepTolerance = .0001;
 function step(feet) {
   if(placeBusy||localStep(feet))return;
   if (!$("turns").hidden) closeTurnMenu();
+  // During acceleration the first frame can ask for less than the
+  // distance we use to detect a dead end. Let the next frame move us.
+  if (Math.abs(feet) <= stepTolerance) return;
   if(onRiverWalk()&&!pendingTurn&&!state.roof)return stepRiver(feet);
   const approach = towardDock(feet);
   if (approach) {
@@ -4330,7 +4403,7 @@ function step(feet) {
   const next = at();
   motion.arriving = false;
   focusB = null;
-  if (Math.hypot(next.x - prev.x, next.y - prev.y) < 0.0001) {
+  if (Math.hypot(next.x - prev.x, next.y - prev.y) < stepTolerance) {
     setWalk(false);
     if (!held.size) notice("End of this route. Reverse direction or select a nearby street.");
     return;
@@ -4357,8 +4430,8 @@ function roam(dir, feet) {
   const s = at(),
     from = state.roof && focusB ? focusB : [s.x, s.y],
     step = [dir[0] * feet, dir[1] * feet];
-  let next = state.roof ? [from[0] + step[0], from[1] + step[1]] : walls.move(...from, ...step);
-  if (!state.roof && !state.plain && state.districts) next = landingStep(from, next);
+  let next = state.roof ? [from[0] + step[0], from[1] + step[1]] : kaiju ? [from[0] + step[0], from[1] + step[1]] : walls.move(...from, ...step);
+  if (!state.roof && !kaiju && !state.plain && state.districts) next = landingStep(from, next);
   if (Math.hypot(next[0] - from[0], next[1] - from[1]) < 0.0001) return;
   motion.arriving = false;
   // Keep the nearest street current for its name, turns and guided travel.
@@ -5140,9 +5213,11 @@ async function jump(i, initial = false, targetRow, address) {
     notice((address || p[0] || p[1]) + " · " + (state.roof ? "Roof view" : "From " + s.name), 2300);
   if (!p.main && (!initial || state.envelope)) describeLot(i);
   else if (!initial && state.envelope) describe(target);
-  // Open the card on arrival when a lot has permits, from the street as well as the roof.
-  loadPermits().then((all) => {
-    if (selected !== i || localView || !$("detail").hidden || !permitsFor(all, p[2]).length) return;
+  // A row link opens its own card after jump returns. A cached permit
+  // must not select the main building and rewrite that link first.
+  if (!initial || !targetRow) loadPermits().then((all) => {
+    if (selected !== i || matched !== (targetRow || null) || localView || !$("detail").hidden ||
+        !permitsFor(all, p[2]).length) return;
     if (p.main?.[5][0]?.[0] === i) describe(p.main);
     else describeLot(i);
     $("detail").classList.add("arrival");
@@ -6115,7 +6190,10 @@ function controls(locate) {
       closeDetails();
       setWalk(false);
       clearBike();
+      setKaiju(false);
     }
+    if (!e.repeat && onFoot() && !wardrobe && !placeBusy && !document.body.dataset.racing && typedKaiju(e.key, e.timeStamp))
+      setKaiju(!kaiju || kaiju.leaving);
     if (e.key === "Shift" && !e.repeat) held.add("Shift");
     if (pressMovement(held, key(e), e.repeat)) {
       e.preventDefault();
@@ -6701,7 +6779,7 @@ function controls(locate) {
     loadBlock(true).catch(error);
   };
   mini.onclick = (e) => {
-    if (!shownMap) return;
+    if (!shownMap || (planned && !ride?.trip)) return;
     trips.close();
     clearTurn();
     clearBike();
@@ -6772,10 +6850,12 @@ async function start() {
   distanceToWater = riverDistance(water);
   riverShape = water.find(isCharles) ?? null;
   addExtraTrees(streets.trees, inventory, shapeData, [...extraTrees.trees, ...yardTrees(yards)]);
-  if (new URLSearchParams(location.search).get("homes") !== "0") clearYardDoors(inventory, shapeData, yards);
+  if (new URLSearchParams(location.search).get("homes") !== "0") clearYardDoors(inventory, shapeData, yards, streets.trees);
   treeRecords = treeIndex(streets.trees, inventory);
   trunks = createTrunks([...streets.trees, ...parkTrees]);
-  treeShape = treeShapes(inventory, shapeData);
+  const surveyed = treeShapes(inventory, shapeData);
+  const illustrated = new URLSearchParams(location.search).get("homes") === "0" ? surveyed : elmwoodTrees(inventory, surveyed);
+  treeShape = i => state.plain ? surveyed(i) : illustrated(i);
   const measured = await elevation;
   if (measured) {
     try {
